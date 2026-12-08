@@ -617,6 +617,41 @@ def get_storage_generic(system):
 
         return return_status
 
+    def get_controllers(controllers_link):
+        """
+            Storage schema 1.15 deprecated the embedded "StorageControllers" property.
+            Controllers are exposed in a separate "Controllers" collection instead.
+            Returns the list of controller resources of this collection.
+        """
+
+        controller_list = list()
+
+        if controllers_link is None:
+            return controller_list
+
+        controllers_response = plugin_object.rf.get(controllers_link)
+
+        if controllers_response.get("error"):
+            plugin_object.add_data_retrieval_error(StorageController, controllers_response, controllers_link)
+            return controller_list
+
+        for controller_member in controllers_response.get("Members") or list():
+
+            if controller_member.get("@odata.context") or "Name" in list(controller_member.keys()):
+                controller_list.append(controller_member)
+                continue
+
+            controller_member_response = plugin_object.rf.get(controller_member.get("@odata.id"))
+
+            if controller_member_response.get("error"):
+                plugin_object.add_data_retrieval_error(StorageController, controller_member_response,
+                                                       controller_member.get("@odata.id"))
+                continue
+
+            controller_list.append(controller_member_response)
+
+        return controller_list
+
     def get_drive(drive_link):
 
         if drive_link is None:
@@ -1095,6 +1130,15 @@ def get_storage_generic(system):
                                                            storage_member.get("@odata.id"))
                     continue
 
+            # Storage resources without embedded "StorageControllers" (i.e. HPE iLO with RDE controllers)
+            # only report a "HealthRollup" for the whole storage subsystem. Use the "Controllers" collection
+            # to get the actual controller status instead.
+            if not controller_response.get("StorageControllers"):
+                storage_controllers = get_controllers(grab(controller_response, "Controllers/@odata.id",
+                                                           separator="/"))
+                if len(storage_controllers) > 0:
+                    controller_response["StorageControllers"] = storage_controllers
+
             if controller_response.get("StorageControllers"):
 
                 # if StorageControllers is just a dict then wrap it in a list (like most vendors do it)
@@ -1135,11 +1179,11 @@ def get_storage_generic(system):
                     if controller_response.get("Id") is None:
                         controller_response["Id"] = controller_response.get("@odata.id").rstrip("/").split("/")[-1]
 
-                    if storage_controller.get("MemberId") is not None and \
-                            controller_response.get("Id") != storage_controller.get("MemberId"):
+                    # resources of the "Controllers" collection use "Id" instead of "MemberId"
+                    controller_member_id = storage_controller.get("MemberId") or storage_controller.get("Id")
+                    if controller_member_id is not None and controller_response.get("Id") != controller_member_id:
 
-                        controller_id = "{}:{}".format(controller_response.get("Id"),
-                                                       storage_controller.get("MemberId"))
+                        controller_id = "{}:{}".format(controller_response.get("Id"), controller_member_id)
                     else:
                         controller_id = controller_response.get("Id")
 
