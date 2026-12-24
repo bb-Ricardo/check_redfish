@@ -33,17 +33,18 @@ def add_temp_status(temp_inventory: Temperature, chassis_id: str, num_chassis: i
         except (ValueError, TypeError):
             current_temp_number = None
 
+        # a threshold of 0 means that the BMC has no threshold for this sensor
         if current_temp_number is not None:
             if isinstance(warning_temp, (int, float)):
                 warning_temp = int(warning_temp)
 
-                if 0 > current_temp_number >= warning_temp:
+                if warning_temp != 0 and current_temp_number >= warning_temp:
                     status = "WARNING"
 
             if isinstance(critical_temp, (int, float)):
                 critical_temp = int(critical_temp)
 
-                if 0 > current_temp_number >= critical_temp:
+                if critical_temp != 0 and current_temp_number >= critical_temp:
                     status = "CRITICAL"
 
     if status is None:
