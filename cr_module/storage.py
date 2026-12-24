@@ -289,7 +289,9 @@ def get_storage_hpe(system):
             if pd_inventory.type == "SSD" and pd_inventory.predicted_media_life_left_percent is not None:
                 if force_cast(int, pd_inventory.predicted_media_life_left_percent, 100) <= media_life_critical:
                     pd_inventory.health_status = "CRITICAL"
-                elif force_cast(int, pd_inventory.predicted_media_life_left_percent, 100) <= media_life_warning:
+                # do not downgrade a drive which already reports an issue
+                elif force_cast(int, pd_inventory.predicted_media_life_left_percent, 100) <= media_life_warning and \
+                        pd_inventory.health_status in ["OK", None]:
                     pd_inventory.health_status = "WARNING"
 
             pd_status_text = get_physical_drive_status(pd_inventory, drive_status_reasons)
@@ -815,7 +817,9 @@ def get_storage_generic(system):
         if pd_inventory.type == "SSD" and pd_inventory.predicted_media_life_left_percent is not None:
             if force_cast(int, pd_inventory.predicted_media_life_left_percent, 100) <= media_life_critical:
                 pd_inventory.health_status = "CRITICAL"
-            elif force_cast(int, pd_inventory.predicted_media_life_left_percent, 100) <= media_life_warning:
+            # do not downgrade a drive which already reports an issue
+            elif force_cast(int, pd_inventory.predicted_media_life_left_percent, 100) <= media_life_warning and \
+                    pd_inventory.health_status in ["OK", None]:
                 pd_inventory.health_status = "WARNING"
 
         pd_status_text = get_physical_drive_status(pd_inventory, fw_issues)
